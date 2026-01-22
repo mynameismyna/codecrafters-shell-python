@@ -2,6 +2,32 @@ import sys
 import os
 import shutil
 
+def parse_input(line):
+    args = []
+    current = ""
+    in_single = False
+    i = 0
+
+    while i < len(line):
+        ch = line[i]
+        if ch == "'":
+            in_single = not in_single
+            i += 1
+            continue
+        if ch.isspace() and not in_single:
+            if current != "":
+                args.append(current)
+                current = ""
+            i += 1
+            continue
+        current += ch
+        i += 1
+
+    if current != "":
+        args.append(current)
+
+    return args
+
 def cd_command(*args):
     target = args[0] if len(args) > 0 else os.path.expanduser("~")
     target = os.path.expanduser(target)
@@ -51,7 +77,8 @@ def main():
         sys.stdout.write("$ ")
         sys.stdout.flush()
 
-        usr_input = input().split()
+        line = input()
+        usr_input = parse_input(line)
         if not usr_input:
             continue
 
