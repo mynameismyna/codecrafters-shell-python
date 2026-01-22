@@ -2,12 +2,17 @@ import sys
 import os
 import shutil
 
-BUILTINS = {
-    "exit": lambda code=0, *_: sys.exit(int(code)),
-    "echo": lambda *args: print(" ".join(args)),
-    "type": lambda cmd: type_command(cmd),
-    "pwd": lambda: print(os.getcwd()),
-}
+def cd_command(*args):
+    target = args[0] if len(args) > 0 else os.path.expanduser("~")
+    target = os.path.expanduser(target)
+    try:
+        os.chdir(target)
+    except FileNotFoundError:
+        print(f"cd: {target}: No such file or directory")
+    except NotADirectoryError:
+        print(f"cd: {target}: Not a directory")
+    except PermissionError:
+        print(f"cd: {target}: Permission denied")
 
 def find_exec(cmd):
     path_env = os.environ.get("PATH")
@@ -17,8 +22,7 @@ def find_exec(cmd):
             full_path = os.path.join(directory, cmd)
             if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
                 return full_path
-
-        return None
+    return None
 
 def type_command(cmd):
     if cmd in BUILTINS:
@@ -29,13 +33,18 @@ def type_command(cmd):
         directories = path_env.split(os.pathsep)
         for directory in directories:
             full_path = os.path.join(directory, cmd)
-
             if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
                 print(f"{cmd} is {full_path}")
                 return
-    
     print(f"{cmd}: not found")
 
+BUILTINS = {
+    "exit": lambda code=0, *_: sys.exit(int(code)),
+    "echo": lambda *args: print(" ".join(args)),
+    "type": lambda cmd: type_command(cmd),
+    "pwd": lambda: print(os.getcwd()),
+    "cd": cd_command,
+}
 
 def main():
     while True:
@@ -43,8 +52,12 @@ def main():
         sys.stdout.flush()
 
         usr_input = input().split()
+        if not usr_input:
+            continue
+
         cmd = usr_input[0]
         args = usr_input[1:]
+
         if cmd in BUILTINS:
             BUILTINS[cmd](*args)
         else:
@@ -57,8 +70,6 @@ def main():
                     os.waitpid(pid, 0)
             else:
                 print(f"{cmd}: command not found")
-                    
 
-        
 if __name__ == "__main__":
     main()
