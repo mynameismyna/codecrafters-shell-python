@@ -1,14 +1,30 @@
 import sys
+import os
+import shutil
 
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
-    "echo": lambda *args: print (" ".join(args)),
-    "type": lambda x: (
-            print(f"{x} is a shell builtin")
-            if x in BUILTINS.keys()
-            else print(f"{x}: not found")
-    ),
+    "echo": lambda *args: print(" ".join(args)),
+    "type": lambda cmd: type_command(cmd),
 }
+
+def type_command(cmd):
+    if cmd in BUILTINS:
+        print(f"{cmd} is a shell builtin")
+        return
+    path_env = os.environ.get("PATH")
+    if path_env:
+        directories = path_env.split(os.pathsep)
+        for directory in directories:
+            full_path = os.path.join(directory, cmd)
+
+            if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                print(f"{cmd} is {full_path}")
+                return
+    
+    print(f"{cmd}: not found")
+
+
 def main():
     while True:
         sys.stdout.write("$ ")
