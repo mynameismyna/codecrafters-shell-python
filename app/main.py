@@ -8,6 +8,17 @@ BUILTINS = {
     "type": lambda cmd: type_command(cmd),
 }
 
+def find_exec(cmd):
+    path_env = os.environ.get("PATH")
+    if path_env:
+        directories = path_env.split(os.pathsep)
+        for directory in directories:
+            full_path = os.path.join(directory, cmd)
+            if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                return full_path
+
+        return None
+
 def type_command(cmd):
     if cmd in BUILTINS:
         print(f"{cmd} is a shell builtin")
@@ -36,7 +47,16 @@ def main():
         if cmd in BUILTINS:
             BUILTINS[cmd](*args)
         else:
-            print(f"{cmd}: command not found")
+            exec_path = find_exec(cmd)
+            if exec_path:
+                pid = os.fork()
+                if pid == 0:
+                    os.execv(exec_path, [cmd] + args)
+                else:
+                    os.waitpid(pid, 0)
+            else:
+                print(f"{cmd}: command not found")
+                    
 
         
 if __name__ == "__main__":
