@@ -3,6 +3,9 @@ import sys
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
     "echo": lambda *args: print (" ".join(args)),
+    "type": lambda x: (
+            print(f"{x} is a shell builtin") if x in commands else print(f"{x}: not found")
+    ),
 }
 def main():
     while True:
