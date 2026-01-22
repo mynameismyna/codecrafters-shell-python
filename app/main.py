@@ -6,6 +6,7 @@ BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
     "echo": lambda *args: print(" ".join(args)),
     "type": lambda cmd: type_command(cmd),
+    "pwd": lambda: print(os.getcwd()),
 }
 
 def find_exec(cmd):
