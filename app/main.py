@@ -6,15 +6,20 @@ def parse_input(line):
     args = []
     current = ""
     in_single = False
+    in_double = False
     i = 0
 
     while i < len(line):
         ch = line[i]
-        if ch == "'":
+        if ch == "'" and not in_double:
             in_single = not in_single
             i += 1
             continue
-        if ch.isspace() and not in_single:
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            i += 1
+            continue
+        if ch.isspace() and not in_single and not in_double:
             if current != "":
                 args.append(current)
                 current = ""
