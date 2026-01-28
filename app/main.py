@@ -10,6 +10,7 @@ except Exception:
 
 HISTORY = []
 _HISTORY_APPEND_MARK = {}
+_HISTFILE = None
 
 def iter_path_executables(prefix):
     path_env = os.environ.get("PATH", "")
@@ -296,6 +297,24 @@ def _history_load_file(path):
     except OSError:
         pass
 
+def _history_write_file(path):
+    try:
+        with open(path, "w", encoding="utf-8", errors="replace") as f:
+            for cmd in HISTORY:
+                f.write(cmd + "\n")
+            f.write("\n")
+    except OSError:
+        pass
+
+def exit_command(code=0, *_):
+    global _HISTFILE
+    if _HISTFILE:
+        _history_write_file(_HISTFILE)
+    try:
+        sys.exit(int(code))
+    except Exception:
+        sys.exit(0)
+
 def history_command(*args):
     if len(args) >= 2 and args[0] == "-r":
         _history_load_file(args[1])
@@ -307,6 +326,7 @@ def history_command(*args):
             with open(path, "w", encoding="utf-8", errors="replace") as f:
                 for cmd in HISTORY:
                     f.write(cmd + "\n")
+                f.write("\n")
         except OSError:
             pass
         return
@@ -342,7 +362,7 @@ def history_command(*args):
         print(f"{idx+1:5d}  {HISTORY[idx]}")
 
 BUILTINS = {
-    "exit": lambda code=0, *_: sys.exit(int(code)),
+    "exit": exit_command,
     "echo": lambda *args: print(" ".join(args)),
     "type": lambda cmd: type_command(cmd),
     "pwd": lambda: print(os.getcwd()),
@@ -485,6 +505,8 @@ def run_pipeline(parts):
         os.waitpid(pid, 0)
 
 def main():
+    global _HISTFILE
+
     if readline is not None:
         readline.set_completer(builtin_completer)
         readline.set_completer_delims(" \t\n")
@@ -500,10 +522,10 @@ def main():
             except Exception:
                 pass
 
-    histfile = os.environ.get("HISTFILE")
-    if histfile:
-        _history_load_file(histfile)
-        _HISTORY_APPEND_MARK[histfile] = len(HISTORY)
+    _HISTFILE = os.environ.get("HISTFILE")
+    if _HISTFILE:
+        _history_load_file(_HISTFILE)
+        _HISTORY_APPEND_MARK[_HISTFILE] = len(HISTORY)
 
     while True:
         try:
