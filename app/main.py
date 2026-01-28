@@ -91,10 +91,13 @@ def builtin_completer(text, state):
     _last_tab_text = text
     return None
 
-def split_pipeline(line):
+def split_pipeline_parts(line):
+    parts = []
     in_single = False
     in_double = False
+    start = 0
     i = 0
+
     while i < len(line):
         ch = line[i]
         if ch == "\\":
@@ -109,13 +112,21 @@ def split_pipeline(line):
             i += 1
             continue
         if ch == "|" and not in_single and not in_double:
-            left = line[:i].strip()
-            right = line[i + 1:].strip()
-            if left and right:
-                return left, right
-            return None
+            seg = line[start:i].strip()
+            parts.append(seg)
+            start = i + 1
+            i += 1
+            continue
         i += 1
-    return None
+
+    last = line[start:].strip()
+    parts.append(last)
+
+    if len(parts) <= 1:
+        return None
+    if any(p == "" for p in parts):
+        return None
+    return parts
 
 def parse_input(line):
     args = []
@@ -301,6 +312,57 @@ def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdi
     sys.stderr.flush()
     os._exit(127)
 
+def run_pipeline(parts):
+    stages = []
+    for seg in parts:
+        tokens = parse_input(seg)
+        if not tokens:
+            return
+        cmd = tokens[0]
+        args = tokens[1:]
+        args, out_file, out_mode, err_file, err_mode = extract_redirections(args)
+        stages.append((cmd, args, out_file, out_mode, err_file, err_mode))
+
+    n = len(stages)
+    pipes = []
+    for _ in range(n - 1):
+        pipes.append(os.pipe())
+
+    pids = []
+
+    for idx, (cmd, args, out_file, out_mode, err_file, err_mode) in enumerate(stages):
+        stdin_fd = None
+        stdout_fd = None
+
+        if idx > 0:
+            stdin_fd = pipes[idx - 1][0]
+        if idx < n - 1:
+            stdout_fd = pipes[idx][1]
+
+        pid = os.fork()
+        if pid == 0:
+            for j, (r, w) in enumerate(pipes):
+                if stdin_fd is None or r != stdin_fd:
+                    os.close(r)
+                if stdout_fd is None or w != stdout_fd:
+                    os.close(w)
+            run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdin_fd=stdin_fd, stdout_fd=stdout_fd)
+        else:
+            pids.append(pid)
+
+    for r, w in pipes:
+        try:
+            os.close(r)
+        except OSError:
+            pass
+        try:
+            os.close(w)
+        except OSError:
+            pass
+
+    for pid in pids:
+        os.waitpid(pid, 0)
+
 def main():
     readline.set_completer(builtin_completer)
     readline.set_completer_delims(" \t\n")
@@ -311,39 +373,10 @@ def main():
         sys.stdout.flush()
 
         line = input()
-        pipe_parts = split_pipeline(line)
 
-        if pipe_parts:
-            left_line, right_line = pipe_parts
-
-            left_tokens = parse_input(left_line)
-            right_tokens = parse_input(right_line)
-
-            if not left_tokens or not right_tokens:
-                continue
-
-            lcmd, largs = left_tokens[0], left_tokens[1:]
-            rcmd, rargs = right_tokens[0], right_tokens[1:]
-
-            largs, lout_file, lout_mode, lerr_file, lerr_mode = extract_redirections(largs)
-            rargs, rout_file, rout_mode, rerr_file, rerr_mode = extract_redirections(rargs)
-
-            pr, pw = os.pipe()
-
-            pid1 = os.fork()
-            if pid1 == 0:
-                os.close(pr)
-                run_command_in_child(lcmd, largs, lout_file, lout_mode, lerr_file, lerr_mode, stdin_fd=None, stdout_fd=pw)
-
-            pid2 = os.fork()
-            if pid2 == 0:
-                os.close(pw)
-                run_command_in_child(rcmd, rargs, rout_file, rout_mode, rerr_file, rerr_mode, stdin_fd=pr, stdout_fd=None)
-
-            os.close(pr)
-            os.close(pw)
-            os.waitpid(pid1, 0)
-            os.waitpid(pid2, 0)
+        parts = split_pipeline_parts(line)
+        if parts:
+            run_pipeline(parts)
             continue
 
         usr_input = parse_input(line)
