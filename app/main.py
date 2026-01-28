@@ -279,6 +279,17 @@ def history_command(*args):
             pass
         return
 
+    if len(args) >= 2 and args[0] == "-w":
+        path = args[1]
+        try:
+            with open(path, "w", encoding="utf-8", errors="replace") as f:
+                for cmd in HISTORY:
+                    f.write(cmd + "\n")
+                f.write("\n")
+        except OSError:
+            pass
+        return
+
     total = len(HISTORY)
     if len(args) > 0:
         try:
