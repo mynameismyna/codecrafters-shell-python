@@ -91,6 +91,32 @@ def builtin_completer(text, state):
     _last_tab_text = text
     return None
 
+def split_pipeline(line):
+    in_single = False
+    in_double = False
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            i += 1
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            i += 1
+            continue
+        if ch == "|" and not in_single and not in_double:
+            left = line[:i].strip()
+            right = line[i + 1:].strip()
+            if left and right:
+                return left, right
+            return None
+        i += 1
+    return None
+
 def parse_input(line):
     args = []
     current = ""
@@ -228,6 +254,53 @@ BUILTINS = {
     "cd": cd_command,
 }
 
+def apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=None, stdout_fd=None):
+    if stdin_fd is not None:
+        os.dup2(stdin_fd, 0)
+    if stdout_fd is not None:
+        os.dup2(stdout_fd, 1)
+
+    if out_file:
+        flags = os.O_WRONLY | os.O_CREAT
+        flags |= os.O_APPEND if out_mode == "a" else os.O_TRUNC
+        fd = os.open(out_file, flags, 0o666)
+        os.dup2(fd, 1)
+        os.close(fd)
+
+    if err_file:
+        flags2 = os.O_WRONLY | os.O_CREAT
+        flags2 |= os.O_APPEND if err_mode == "a" else os.O_TRUNC
+        fd2 = os.open(err_file, flags2, 0o666)
+        os.dup2(fd2, 2)
+        os.close(fd2)
+
+    sys.stdin = os.fdopen(0, "r", closefd=False)
+    sys.stdout = os.fdopen(1, "w", closefd=False)
+    sys.stderr = os.fdopen(2, "w", closefd=False)
+
+def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdin_fd=None, stdout_fd=None):
+    apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=stdin_fd, stdout_fd=stdout_fd)
+
+    if cmd in BUILTINS:
+        try:
+            BUILTINS[cmd](*args)
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os._exit(0)
+        except SystemExit as e:
+            code = int(getattr(e, "code", 0) or 0)
+            os._exit(code)
+        except Exception:
+            os._exit(1)
+
+    exec_path = find_exec(cmd)
+    if exec_path:
+        os.execv(exec_path, [cmd] + args)
+
+    sys.stderr.write(f"{cmd}: command not found\n")
+    sys.stderr.flush()
+    os._exit(127)
+
 def main():
     readline.set_completer(builtin_completer)
     readline.set_completer_delims(" \t\n")
@@ -238,6 +311,41 @@ def main():
         sys.stdout.flush()
 
         line = input()
+        pipe_parts = split_pipeline(line)
+
+        if pipe_parts:
+            left_line, right_line = pipe_parts
+
+            left_tokens = parse_input(left_line)
+            right_tokens = parse_input(right_line)
+
+            if not left_tokens or not right_tokens:
+                continue
+
+            lcmd, largs = left_tokens[0], left_tokens[1:]
+            rcmd, rargs = right_tokens[0], right_tokens[1:]
+
+            largs, lout_file, lout_mode, lerr_file, lerr_mode = extract_redirections(largs)
+            rargs, rout_file, rout_mode, rerr_file, rerr_mode = extract_redirections(rargs)
+
+            pr, pw = os.pipe()
+
+            pid1 = os.fork()
+            if pid1 == 0:
+                os.close(pr)
+                run_command_in_child(lcmd, largs, lout_file, lout_mode, lerr_file, lerr_mode, stdin_fd=None, stdout_fd=pw)
+
+            pid2 = os.fork()
+            if pid2 == 0:
+                os.close(pw)
+                run_command_in_child(rcmd, rargs, rout_file, rout_mode, rerr_file, rerr_mode, stdin_fd=pr, stdout_fd=None)
+
+            os.close(pr)
+            os.close(pw)
+            os.waitpid(pid1, 0)
+            os.waitpid(pid2, 0)
+            continue
+
         usr_input = parse_input(line)
         if not usr_input:
             continue
