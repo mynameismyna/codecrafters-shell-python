@@ -94,22 +94,30 @@ def type_command(cmd):
                 return
     print(f"{cmd}: not found")
 
-def extract_redirection(args):
+def extract_redirections(args):
     out_file = None
+    err_file = None
     cleaned = []
     i = 0
     while i < len(args):
         tok = args[i]
-        if tok == ">" or tok == "1>":
+        if tok in (">", "1>"):
             if i + 1 < len(args):
                 out_file = args[i + 1]
                 i += 2
                 continue
             i += 1
             continue
+        if tok == "2>":
+            if i + 1 < len(args):
+                err_file = args[i + 1]
+                i += 2
+                continue
+            i += 1
+            continue
         cleaned.append(tok)
         i += 1
-    return cleaned, out_file
+    return cleaned, out_file, err_file
 
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
@@ -131,13 +139,23 @@ def main():
 
         cmd = usr_input[0]
         args = usr_input[1:]
-        args, out_file = extract_redirection(args)
+        args, out_file, err_file = extract_redirections(args)
 
         if cmd in BUILTINS:
-            if out_file is not None:
-                with open(out_file, "w") as f:
-                    with contextlib.redirect_stdout(f):
+            if out_file is not None or err_file is not None:
+                out_cm = contextlib.nullcontext()
+                err_cm = contextlib.nullcontext()
+                if out_file is not None:
+                    out_cm = contextlib.redirect_stdout(open(out_file, "w"))
+                if err_file is not None:
+                    err_cm = contextlib.redirect_stderr(open(err_file, "w"))
+                with out_cm as _:
+                    with err_cm as __:
                         BUILTINS[cmd](*args)
+                if out_file is not None:
+                    out_cm.__exit__(None, None, None)
+                if err_file is not None:
+                    err_cm.__exit__(None, None, None)
             else:
                 BUILTINS[cmd](*args)
         else:
@@ -149,6 +167,10 @@ def main():
                         fd = os.open(out_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
                         os.dup2(fd, 1)
                         os.close(fd)
+                    if err_file is not None:
+                        fd2 = os.open(err_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
+                        os.dup2(fd2, 2)
+                        os.close(fd2)
                     os.execv(exec_path, [cmd] + args)
                 else:
                     os.waitpid(pid, 0)
