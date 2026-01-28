@@ -1,6 +1,7 @@
 import sys
 import os
 import shutil
+import contextlib
 
 def parse_input(line):
     args = []
@@ -57,7 +58,6 @@ def parse_input(line):
 
     return args
 
-
 def cd_command(*args):
     target = args[0] if len(args) > 0 else os.path.expanduser("~")
     target = os.path.expanduser(target)
@@ -94,6 +94,23 @@ def type_command(cmd):
                 return
     print(f"{cmd}: not found")
 
+def extract_redirection(args):
+    out_file = None
+    cleaned = []
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok == ">" or tok == "1>":
+            if i + 1 < len(args):
+                out_file = args[i + 1]
+                i += 2
+                continue
+            i += 1
+            continue
+        cleaned.append(tok)
+        i += 1
+    return cleaned, out_file
+
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
     "echo": lambda *args: print(" ".join(args)),
@@ -114,14 +131,24 @@ def main():
 
         cmd = usr_input[0]
         args = usr_input[1:]
+        args, out_file = extract_redirection(args)
 
         if cmd in BUILTINS:
-            BUILTINS[cmd](*args)
+            if out_file is not None:
+                with open(out_file, "w") as f:
+                    with contextlib.redirect_stdout(f):
+                        BUILTINS[cmd](*args)
+            else:
+                BUILTINS[cmd](*args)
         else:
             exec_path = find_exec(cmd)
             if exec_path:
                 pid = os.fork()
                 if pid == 0:
+                    if out_file is not None:
+                        fd = os.open(out_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
+                        os.dup2(fd, 1)
+                        os.close(fd)
                     os.execv(exec_path, [cmd] + args)
                 else:
                     os.waitpid(pid, 0)
