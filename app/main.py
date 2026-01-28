@@ -307,7 +307,6 @@ def history_command(*args):
             with open(path, "w", encoding="utf-8", errors="replace") as f:
                 for cmd in HISTORY:
                     f.write(cmd + "\n")
-                f.write("\n")
         except OSError:
             pass
         return
@@ -322,7 +321,6 @@ def history_command(*args):
             with open(path, "a", encoding="utf-8", errors="replace") as f:
                 for cmd in HISTORY[start:]:
                     f.write(cmd + "\n")
-                f.write("\n")
         except OSError:
             pass
         _HISTORY_APPEND_MARK[path] = len(HISTORY)
