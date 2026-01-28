@@ -2,7 +2,11 @@ import sys
 import os
 import shutil
 import contextlib
-import readline
+
+try:
+    import readline
+except Exception:
+    readline = None
 
 HISTORY = []
 
@@ -16,7 +20,7 @@ def iter_path_executables(prefix):
                 if not name.startswith(prefix):
                     continue
                 full_path = os.path.join(directory, name)
-                if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                if os.path.isfile(full_path) and (os.access(full_path, os.X_OK) or os.name == "nt"):
                     yield name
         except OSError:
             continue
@@ -35,11 +39,12 @@ def longest_common_prefix(strings):
 _last_tab_buf = None
 _last_tab_text = None
 _tab_armed = False
+_tab_matches = []
 
 def builtin_completer(text, state):
-    global _tab_armed, _last_tab_buf, _last_tab_text
+    global _tab_armed, _last_tab_buf, _last_tab_text, _tab_matches
 
-    if state != 0:
+    if readline is None:
         return None
 
     buf = readline.get_line_buffer()
@@ -48,49 +53,54 @@ def builtin_completer(text, state):
     if " " in buf[:beg]:
         return None
 
-    candidates = set()
+    if state == 0:
+        candidates = set()
 
-    for w in ("echo", "exit", "history"):
-        if w.startswith(text):
-            candidates.add(w)
+        for w in ("echo", "exit", "history", "type", "pwd", "cd"):
+            if w.startswith(text):
+                candidates.add(w)
 
-    for name in iter_path_executables(text):
-        candidates.add(name)
+        for name in iter_path_executables(text):
+            candidates.add(name)
 
-    matches = sorted(candidates)
+        matches = sorted(candidates)
 
-    if not matches:
-        _tab_armed = False
-        _last_tab_buf = None
-        _last_tab_text = None
-        return None
+        if not matches:
+            _tab_armed = False
+            _last_tab_buf = None
+            _last_tab_text = None
+            _tab_matches = []
+            return None
 
-    if len(matches) == 1:
-        _tab_armed = False
-        _last_tab_buf = None
-        _last_tab_text = None
-        return matches[0] + " "
+        if len(matches) == 1:
+            _tab_armed = False
+            _last_tab_buf = None
+            _last_tab_text = None
+            _tab_matches = [matches[0] + " "]
+        else:
+            lcp = longest_common_prefix(matches)
+            if len(lcp) > len(text):
+                _tab_armed = False
+                _last_tab_buf = None
+                _last_tab_text = None
+                _tab_matches = [lcp]
+            else:
+                if _tab_armed and _last_tab_buf == buf and _last_tab_text == text:
+                    sys.stdout.write("\n" + "  ".join(matches) + "\n$ " + buf)
+                    sys.stdout.flush()
+                    _tab_armed = False
+                    _last_tab_buf = None
+                    _last_tab_text = None
+                else:
+                    sys.stdout.write("\x07")
+                    sys.stdout.flush()
+                    _tab_armed = True
+                    _last_tab_buf = buf
+                    _last_tab_text = text
+                _tab_matches = []
 
-    lcp = longest_common_prefix(matches)
-    if len(lcp) > len(text):
-        _tab_armed = False
-        _last_tab_buf = None
-        _last_tab_text = None
-        return lcp
-
-    if _tab_armed and _last_tab_buf == buf and _last_tab_text == text:
-        sys.stdout.write("\n" + "  ".join(matches) + "\n$ " + buf)
-        sys.stdout.flush()
-        _tab_armed = False
-        _last_tab_buf = None
-        _last_tab_text = None
-        return None
-
-    sys.stdout.write("\x07")
-    sys.stdout.flush()
-    _tab_armed = True
-    _last_tab_buf = buf
-    _last_tab_text = text
+    if state < len(_tab_matches):
+        return _tab_matches[state]
     return None
 
 def split_pipeline_parts(line):
@@ -198,25 +208,16 @@ def cd_command(*args):
         print(f"cd: {target}: Permission denied")
 
 def find_exec(cmd):
-    path_env = os.environ.get("PATH")
-    if path_env:
-        for directory in path_env.split(os.pathsep):
-            full_path = os.path.join(directory, cmd)
-            if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
-                return full_path
-    return None
+    return shutil.which(cmd)
 
 def type_command(cmd):
     if cmd in BUILTINS:
         print(f"{cmd} is a shell builtin")
         return
-    path_env = os.environ.get("PATH")
-    if path_env:
-        for directory in path_env.split(os.pathsep):
-            full_path = os.path.join(directory, cmd)
-            if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
-                print(f"{cmd} is {full_path}")
-                return
+    exec_path = find_exec(cmd)
+    if exec_path:
+        print(f"{cmd} is {exec_path}")
+        return
     print(f"{cmd}: not found")
 
 def extract_redirections(args):
@@ -325,78 +326,128 @@ def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdi
 
     exec_path = find_exec(cmd)
     if exec_path:
-        os.execv(exec_path, [cmd] + args)
+        os.execv(exec_path, [exec_path] + args)
 
     sys.stderr.write(f"{cmd}: command not found\n")
     sys.stderr.flush()
     os._exit(127)
 
 def run_pipeline(parts):
-    stages = []
-    for seg in parts:
+    import subprocess
+    procs = []
+    prev_stdout = None
+
+    for idx, seg in enumerate(parts):
         tokens = parse_input(seg)
         if not tokens:
             return
         cmd = tokens[0]
         args = tokens[1:]
         args, out_file, out_mode, err_file, err_mode = extract_redirections(args)
-        stages.append((cmd, args, out_file, out_mode, err_file, err_mode))
 
-    n = len(stages)
-    pipes = []
-    for _ in range(n - 1):
-        pipes.append(os.pipe())
+        if cmd in BUILTINS:
+            if prev_stdout is not None:
+                _ = prev_stdout.read()
+                prev_stdout.close()
+                prev_stdout = None
+            if out_file or err_file:
+                stdout_cm = contextlib.nullcontext()
+                stderr_cm = contextlib.nullcontext()
+                with (
+                    open(out_file, out_mode) if out_file else contextlib.nullcontext()
+                ) as out_f, (
+                    open(err_file, err_mode) if err_file else contextlib.nullcontext()
+                ) as err_f:
+                    if out_file:
+                        stdout_cm = contextlib.redirect_stdout(out_f)
+                    if err_file:
+                        stderr_cm = contextlib.redirect_stderr(err_f)
+                    with stdout_cm, stderr_cm:
+                        BUILTINS[cmd](*args)
+            else:
+                BUILTINS[cmd](*args)
+            continue
 
-    pids = []
+        exec_path = find_exec(cmd)
+        if not exec_path:
+            print(f"{cmd}: command not found")
+            if prev_stdout is not None:
+                prev_stdout.close()
+            return
 
-    for idx, (cmd, args, out_file, out_mode, err_file, err_mode) in enumerate(stages):
-        stdin_fd = None
-        stdout_fd = None
+        stdin_src = prev_stdout if prev_stdout is not None else None
 
-        if idx > 0:
-            stdin_fd = pipes[idx - 1][0]
-        if idx < n - 1:
-            stdout_fd = pipes[idx][1]
-
-        pid = os.fork()
-        if pid == 0:
-            for (r, w) in pipes:
-                if stdin_fd is None or r != stdin_fd:
-                    os.close(r)
-                if stdout_fd is None or w != stdout_fd:
-                    os.close(w)
-            run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdin_fd=stdin_fd, stdout_fd=stdout_fd)
+        if idx < len(parts) - 1 and not out_file:
+            stdout_dest = subprocess.PIPE
         else:
-            pids.append(pid)
+            if out_file:
+                stdout_dest = open(out_file, out_mode or "w")
+            else:
+                stdout_dest = None
 
-    for r, w in pipes:
-        try:
-            os.close(r)
-        except OSError:
-            pass
-        try:
-            os.close(w)
-        except OSError:
-            pass
+        if err_file:
+            stderr_dest = open(err_file, err_mode or "w")
+        else:
+            stderr_dest = None
 
-    for pid in pids:
-        os.waitpid(pid, 0)
+        p = subprocess.Popen([exec_path] + args, stdin=stdin_src, stdout=stdout_dest, stderr=stderr_dest, text=False)
+        procs.append((p, stdout_dest, stderr_dest))
+
+        if prev_stdout is not None:
+            prev_stdout.close()
+
+        prev_stdout = p.stdout if stdout_dest == subprocess.PIPE else None
+
+    for p, stdout_dest, stderr_dest in procs:
+        p.wait()
+        if stdout_dest not in (None, subprocess.PIPE) and hasattr(stdout_dest, "close"):
+            stdout_dest.close()
+        if stderr_dest is not None and hasattr(stderr_dest, "close"):
+            stderr_dest.close()
+
+    if prev_stdout is not None:
+        data = prev_stdout.read()
+        prev_stdout.close()
+        try:
+            sys.stdout.buffer.write(data)
+            sys.stdout.flush()
+        except Exception:
+            pass
 
 def main():
-    readline.set_completer(builtin_completer)
-    readline.set_completer_delims(" \t\n")
-    readline.parse_and_bind("tab: complete")
-    readline.set_auto_history(false)
+    if readline is not None:
+        readline.set_completer(builtin_completer)
+        readline.set_completer_delims(" \t\n")
+        try:
+            readline.parse_and_bind("tab: complete")
+        except Exception:
+            pass
+        if hasattr(readline, "set_auto_history"):
+            try:
+                readline.set_auto_history(False)
+            except Exception:
+                pass
 
     while True:
         sys.stdout.write("$ ")
         sys.stdout.flush()
 
-        line = input()
+        try:
+            line = input()
+        except EOFError:
+            break
+        except KeyboardInterrupt:
+            sys.stdout.write("\n")
+            continue
+
         if line is None:
             continue
         HISTORY.append(line)
-        readline.add_history(line)
+        if readline is not None:
+            try:
+                readline.add_history(line)
+            except Exception:
+                pass
 
         parts = split_pipeline_parts(line)
         if parts:
@@ -432,25 +483,16 @@ def main():
         else:
             exec_path = find_exec(cmd)
             if exec_path:
-                pid = os.fork()
-                if pid == 0:
-                    if out_file:
-                        flags = os.O_WRONLY | os.O_CREAT
-                        flags |= os.O_APPEND if out_mode == "a" else os.O_TRUNC
-                        fd = os.open(out_file, flags, 0o666)
-                        os.dup2(fd, 1)
-                        os.close(fd)
-
-                    if err_file:
-                        flags2 = os.O_WRONLY | os.O_CREAT
-                        flags2 |= os.O_APPEND if err_mode == "a" else os.O_TRUNC
-                        fd2 = os.open(err_file, flags2, 0o666)
-                        os.dup2(fd2, 2)
-                        os.close(fd2)
-
-                    os.execv(exec_path, [cmd] + args)
-                else:
-                    os.waitpid(pid, 0)
+                import subprocess
+                stdout_dest = open(out_file, out_mode or "w") if out_file else None
+                stderr_dest = open(err_file, err_mode or "w") if err_file else None
+                try:
+                    subprocess.run([exec_path] + args, stdout=stdout_dest, stderr=stderr_dest)
+                finally:
+                    if stdout_dest:
+                        stdout_dest.close()
+                    if stderr_dest:
+                        stderr_dest.close()
             else:
                 print(f"{cmd}: command not found")
 
