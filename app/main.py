@@ -312,27 +312,13 @@ def run_pipeline(parts):
         args, out_file, out_mode, err_file, err_mode = extract_redirections(args)
         stages.append((cmd, args, out_file, out_mode, err_file, err_mode))
 
-    n = len(stages)
-    procs = []
-    prev_proc = None
-    prev_builtin_out = None
+    prev_out = None
 
     for idx, (cmd, args, out_file, out_mode, err_file, err_mode) in enumerate(stages):
-        is_last = idx == n - 1
+        is_last = idx == len(stages) - 1
 
         if cmd in BUILTINS:
-            in_bytes = None
-            if prev_proc is not None:
-                out_b, _ = prev_proc.communicate()
-                in_bytes = out_b
-                prev_proc = None
-            elif prev_builtin_out is not None:
-                in_bytes = prev_builtin_out
-                prev_builtin_out = None
-
             out_b, err_b, code = _run_builtin_capture(cmd, args)
-            if in_bytes:
-                pass
 
             if err_file:
                 with open(err_file, err_mode or "w") as f:
@@ -345,9 +331,9 @@ def run_pipeline(parts):
             if out_file:
                 with open(out_file, out_mode or "w") as f:
                     f.write(out_b.decode(errors="replace"))
-                prev_builtin_out = None
+                prev_out = b""
             else:
-                prev_builtin_out = out_b
+                prev_out = out_b
 
             if code != 0:
                 return
@@ -356,59 +342,42 @@ def run_pipeline(parts):
         exec_path = find_exec(cmd)
         if not exec_path:
             print(f"{cmd}: command not found")
-            if prev_proc is not None:
-                prev_proc.communicate()
             return
 
-        stdin_src = None
-        if prev_proc is not None:
-            stdin_src = prev_proc.stdout
-        elif prev_builtin_out is not None:
-            stdin_src = subprocess.PIPE
+        stdin_data = prev_out if prev_out is not None else None
+        stdout_target = None
+        stderr_target = None
+        try:
+            stdout_target = open(out_file, out_mode or "w") if out_file else None
+            stderr_target = open(err_file, err_mode or "w") if err_file else None
 
-        if not is_last and not out_file:
-            stdout_dest = subprocess.PIPE
-        else:
-            stdout_dest = open(out_file, out_mode or "w") if out_file else None
-
-        stderr_dest = open(err_file, err_mode or "w") if err_file else None
-
-        p = subprocess.Popen([exec_path] + args, stdin=stdin_src, stdout=stdout_dest or subprocess.PIPE, stderr=stderr_dest or subprocess.PIPE)
-
-        if stdin_src == subprocess.PIPE:
-            p.stdin.write(prev_builtin_out)
-            p.stdin.close()
-            prev_builtin_out = None
-
-        if prev_proc is not None and prev_proc.stdout is not None:
-            prev_proc.stdout.close()
-
-        if stdout_dest is None and is_last:
-            out_b, err_b = p.communicate()
-            if err_b:
+            p = subprocess.Popen(
+                [exec_path] + args,
+                stdin=subprocess.PIPE if stdin_data is not None else None,
+                stdout=subprocess.PIPE if stdout_target is None else stdout_target,
+                stderr=subprocess.PIPE if stderr_target is None else stderr_target,
+            )
+            out_b, err_b = p.communicate(input=stdin_data)
+            if stderr_target is None and err_b:
                 sys.stderr.buffer.write(err_b)
                 sys.stderr.flush()
-            sys.stdout.buffer.write(out_b)
-            sys.stdout.flush()
-            prev_proc = None
-        else:
-            procs.append((p, stdout_dest, stderr_dest))
-            prev_proc = p
 
-    if prev_proc is not None:
-        out_b, err_b = prev_proc.communicate()
-        if err_b:
-            sys.stderr.buffer.write(err_b)
-            sys.stderr.flush()
-        if out_b:
-            sys.stdout.buffer.write(out_b)
-            sys.stdout.flush()
+            if stdout_target is None:
+                prev_out = out_b or b""
+            else:
+                prev_out = b""
 
-    for p, stdout_dest, stderr_dest in procs:
-        if stdout_dest is not None:
-            stdout_dest.close()
-        if stderr_dest is not None:
-            stderr_dest.close()
+            if p.returncode != 0:
+                return
+        finally:
+            if stdout_target is not None:
+                stdout_target.close()
+            if stderr_target is not None:
+                stderr_target.close()
+
+    if prev_out and prev_out != b"":
+        sys.stdout.buffer.write(prev_out)
+        sys.stdout.flush()
 
 def main():
     if readline is not None:
