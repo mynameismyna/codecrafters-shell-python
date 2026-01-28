@@ -348,7 +348,7 @@ def run_pipeline(parts):
 
         pid = os.fork()
         if pid == 0:
-            for j, (r, w) in enumerate(pipes):
+            for (r, w) in pipes:
                 if stdin_fd is None or r != stdin_fd:
                     os.close(r)
                 if stdout_fd is None or w != stdout_fd:
