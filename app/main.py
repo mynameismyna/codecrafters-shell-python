@@ -4,22 +4,40 @@ import shutil
 import contextlib
 import readline
 
+def iter_path_executables(prefix):
+    path_env = os.environ.get("PATH", "")
+    for directory in path_env.split(os.pathsep):
+        if not directory or not os.path.isdir(directory):
+            continue
+        try:
+            for name in os.listdir(directory):
+                if not name.startswith(prefix):
+                    continue
+                full_path = os.path.join(directory, name)
+                if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                    yield name
+        except OSError:
+            continue
+
 def builtin_completer(text, state):
     buf = readline.get_line_buffer()
     beg = readline.get_begidx()
-    end = readline.get_endidx()
 
     if " " in buf[:beg]:
         return None
 
-    candidates = []
+    candidates = set()
+
     for w in ("echo", "exit"):
         if w.startswith(text):
-            candidates.append(w + " ")
+            candidates.add(w)
 
-    candidates.sort()
+    for name in iter_path_executables(text):
+        candidates.add(name)
+
+    candidates = sorted(candidates)
     if state < len(candidates):
-        return candidates[state]
+        return candidates[state] + " "
     return None
 
 def parse_input(line):
@@ -161,6 +179,7 @@ BUILTINS = {
 
 def main():
     readline.set_completer(builtin_completer)
+    readline.set_completer_delims(" \t\n")
     readline.parse_and_bind("tab: complete")
 
     while True:
