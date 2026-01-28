@@ -261,6 +261,24 @@ def extract_redirections(args):
     return cleaned, stdout_file, stdout_mode, stderr_file, stderr_mode
 
 def history_command(*args):
+    if len(args) >= 2 and args[0] == "-r":
+        path = args[1]
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.rstrip("\n")
+                    if line == "":
+                        continue
+                    HISTORY.append(line)
+                    if readline is not None:
+                        try:
+                            readline.add_history(line)
+                        except Exception:
+                            pass
+        except OSError:
+            pass
+        return
+
     total = len(HISTORY)
     if len(args) > 0:
         try:
@@ -337,7 +355,7 @@ def run_pipeline(parts):
         import subprocess
         procs = []
         prev = None
-        for i, seg in enumerate(parts):
+        for seg in parts:
             tokens = parse_input(seg)
             if not tokens:
                 return
