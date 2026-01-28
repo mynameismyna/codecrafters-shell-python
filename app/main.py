@@ -142,22 +142,25 @@ def main():
         args, out_file, err_file = extract_redirections(args)
 
         if cmd in BUILTINS:
-            if out_file is not None or err_file is not None:
-                out_cm = contextlib.nullcontext()
-                err_cm = contextlib.nullcontext()
+            stdout_cm = contextlib.nullcontext()
+            stderr_cm = contextlib.nullcontext()
+            out_f_cm = contextlib.nullcontext()
+            err_f_cm = contextlib.nullcontext()
+
+            if out_file is not None:
+                out_f_cm = open(out_file, "w")
+            if err_file is not None:
+                err_f_cm = open(err_file, "w")
+
+            with out_f_cm as out_f, err_f_cm as err_f:
                 if out_file is not None:
-                    out_cm = contextlib.redirect_stdout(open(out_file, "w"))
+                    stdout_cm = contextlib.redirect_stdout(out_f)
                 if err_file is not None:
-                    err_cm = contextlib.redirect_stderr(open(err_file, "w"))
-                with out_cm as _:
-                    with err_cm as __:
-                        BUILTINS[cmd](*args)
-                if out_file is not None:
-                    out_cm.__exit__(None, None, None)
-                if err_file is not None:
-                    err_cm.__exit__(None, None, None)
-            else:
-                BUILTINS[cmd](*args)
+                    stderr_cm = contextlib.redirect_stderr(err_f)
+
+                with stdout_cm, stderr_cm:
+                    BUILTINS[cmd](*args)
+
         else:
             exec_path = find_exec(cmd)
             if exec_path:
