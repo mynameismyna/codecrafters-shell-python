@@ -19,7 +19,14 @@ def iter_path_executables(prefix):
         except OSError:
             continue
 
+_last_tab_buf = None
+_last_tab_text = None
+_tab_armed = False
+
 def builtin_completer(text, state):
+    if state != 0:
+        return None
+
     buf = readline.get_line_buffer()
     beg = readline.get_begidx()
 
@@ -35,9 +42,32 @@ def builtin_completer(text, state):
     for name in iter_path_executables(text):
         candidates.add(name)
 
-    candidates = sorted(candidates)
-    if state < len(candidates):
-        return candidates[state] + " "
+    matches = sorted(candidates)
+
+    if len(matches) == 0:
+        return None
+
+    if len(matches) == 1:
+        global _tab_armed, _last_tab_buf, _last_tab_text
+        _tab_armed = False
+        _last_tab_buf = None
+        _last_tab_text = None
+        return matches[0] + " "
+
+    global _tab_armed, _last_tab_buf, _last_tab_text
+    if _tab_armed and _last_tab_buf == buf and _last_tab_text == text:
+        sys.stdout.write("\n" + "  ".join(matches) + "\n$ " + buf)
+        sys.stdout.flush()
+        _tab_armed = False
+        _last_tab_buf = None
+        _last_tab_text = None
+        return None
+
+    sys.stdout.write("\x07")
+    sys.stdout.flush()
+    _tab_armed = True
+    _last_tab_buf = buf
+    _last_tab_text = text
     return None
 
 def parse_input(line):
