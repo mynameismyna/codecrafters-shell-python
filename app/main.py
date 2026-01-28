@@ -9,6 +9,7 @@ except Exception:
     readline = None
 
 HISTORY = []
+_HISTORY_APPEND_MARK = {}
 
 def iter_path_executables(prefix):
     path_env = os.environ.get("PATH", "")
@@ -260,6 +261,25 @@ def extract_redirections(args):
 
     return cleaned, stdout_file, stdout_mode, stderr_file, stderr_mode
 
+def _history_file_prepare_for_append(path):
+    try:
+        with open(path, "rb+") as f:
+            data = f.read()
+            stripped = data.rstrip(b"\r\n")
+            f.seek(0)
+            f.truncate(0)
+            f.write(stripped)
+            if len(stripped) > 0:
+                f.write(b"\n")
+    except FileNotFoundError:
+        try:
+            with open(path, "wb") as f:
+                pass
+        except OSError:
+            pass
+    except OSError:
+        pass
+
 def history_command(*args):
     if len(args) >= 2 and args[0] == "-r":
         path = args[1]
@@ -287,6 +307,21 @@ def history_command(*args):
                     f.write(cmd + "\n")
         except OSError:
             pass
+        return
+
+    if len(args) >= 2 and args[0] == "-a":
+        path = args[1]
+        start = _HISTORY_APPEND_MARK.get(path, 0)
+        if start < 0 or start > len(HISTORY):
+            start = 0
+        _history_file_prepare_for_append(path)
+        try:
+            with open(path, "a", encoding="utf-8", errors="replace") as f:
+                for cmd in HISTORY[start:]:
+                    f.write(cmd + "\n")
+        except OSError:
+            pass
+        _HISTORY_APPEND_MARK[path] = len(HISTORY)
         return
 
     total = len(HISTORY)
