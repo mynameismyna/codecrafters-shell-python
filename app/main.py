@@ -22,6 +22,16 @@ def parse_input(line):
             i += 1
             continue
 
+        if ch == "\\" and in_double:
+            if i + 1 < len(line) and line[i + 1] in ['"', '\\']:
+                i += 1
+                current += line[i]
+                i += 1
+                continue
+            current += "\\"
+            i += 1
+            continue
+
         if ch == "'" and not in_double:
             in_single = not in_single
             i += 1
