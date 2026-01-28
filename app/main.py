@@ -2,6 +2,7 @@ import sys
 import os
 import shutil
 import contextlib
+import io
 
 try:
     import readline
@@ -285,134 +286,129 @@ BUILTINS = {
     "history": history_command,
 }
 
-def apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=None, stdout_fd=None):
-    if stdin_fd is not None:
-        os.dup2(stdin_fd, 0)
-    if stdout_fd is not None:
-        os.dup2(stdout_fd, 1)
-
-    if out_file:
-        flags = os.O_WRONLY | os.O_CREAT
-        flags |= os.O_APPEND if out_mode == "a" else os.O_TRUNC
-        fd = os.open(out_file, flags, 0o666)
-        os.dup2(fd, 1)
-        os.close(fd)
-
-    if err_file:
-        flags2 = os.O_WRONLY | os.O_CREAT
-        flags2 |= os.O_APPEND if err_mode == "a" else os.O_TRUNC
-        fd2 = os.open(err_file, flags2, 0o666)
-        os.dup2(fd2, 2)
-        os.close(fd2)
-
-    sys.stdin = os.fdopen(0, "r", closefd=False)
-    sys.stdout = os.fdopen(1, "w", closefd=False)
-    sys.stderr = os.fdopen(2, "w", closefd=False)
-
-def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdin_fd=None, stdout_fd=None):
-    apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=stdin_fd, stdout_fd=stdout_fd)
-
-    if cmd in BUILTINS:
-        try:
+def _run_builtin_capture(cmd, args):
+    out = io.StringIO()
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             BUILTINS[cmd](*args)
-            sys.stdout.flush()
-            sys.stderr.flush()
-            os._exit(0)
-        except SystemExit as e:
-            code = int(getattr(e, "code", 0) or 0)
-            os._exit(code)
-        except Exception:
-            os._exit(1)
-
-    exec_path = find_exec(cmd)
-    if exec_path:
-        os.execv(exec_path, [exec_path] + args)
-
-    sys.stderr.write(f"{cmd}: command not found\n")
-    sys.stderr.flush()
-    os._exit(127)
+        return out.getvalue().encode(), err.getvalue().encode(), 0
+    except SystemExit as e:
+        code = int(getattr(e, "code", 0) or 0)
+        return out.getvalue().encode(), err.getvalue().encode(), code
+    except Exception:
+        return out.getvalue().encode(), err.getvalue().encode(), 1
 
 def run_pipeline(parts):
     import subprocess
-    procs = []
-    prev_stdout = None
 
-    for idx, seg in enumerate(parts):
+    stages = []
+    for seg in parts:
         tokens = parse_input(seg)
         if not tokens:
             return
         cmd = tokens[0]
         args = tokens[1:]
         args, out_file, out_mode, err_file, err_mode = extract_redirections(args)
+        stages.append((cmd, args, out_file, out_mode, err_file, err_mode))
+
+    n = len(stages)
+    procs = []
+    prev_proc = None
+    prev_builtin_out = None
+
+    for idx, (cmd, args, out_file, out_mode, err_file, err_mode) in enumerate(stages):
+        is_last = idx == n - 1
 
         if cmd in BUILTINS:
-            if prev_stdout is not None:
-                _ = prev_stdout.read()
-                prev_stdout.close()
-                prev_stdout = None
-            if out_file or err_file:
-                stdout_cm = contextlib.nullcontext()
-                stderr_cm = contextlib.nullcontext()
-                with (
-                    open(out_file, out_mode) if out_file else contextlib.nullcontext()
-                ) as out_f, (
-                    open(err_file, err_mode) if err_file else contextlib.nullcontext()
-                ) as err_f:
-                    if out_file:
-                        stdout_cm = contextlib.redirect_stdout(out_f)
-                    if err_file:
-                        stderr_cm = contextlib.redirect_stderr(err_f)
-                    with stdout_cm, stderr_cm:
-                        BUILTINS[cmd](*args)
+            in_bytes = None
+            if prev_proc is not None:
+                out_b, _ = prev_proc.communicate()
+                in_bytes = out_b
+                prev_proc = None
+            elif prev_builtin_out is not None:
+                in_bytes = prev_builtin_out
+                prev_builtin_out = None
+
+            out_b, err_b, code = _run_builtin_capture(cmd, args)
+            if in_bytes:
+                pass
+
+            if err_file:
+                with open(err_file, err_mode or "w") as f:
+                    f.write(err_b.decode(errors="replace"))
             else:
-                BUILTINS[cmd](*args)
+                if err_b:
+                    sys.stderr.write(err_b.decode(errors="replace"))
+                    sys.stderr.flush()
+
+            if out_file:
+                with open(out_file, out_mode or "w") as f:
+                    f.write(out_b.decode(errors="replace"))
+                prev_builtin_out = None
+            else:
+                prev_builtin_out = out_b
+
+            if code != 0:
+                return
             continue
 
         exec_path = find_exec(cmd)
         if not exec_path:
             print(f"{cmd}: command not found")
-            if prev_stdout is not None:
-                prev_stdout.close()
+            if prev_proc is not None:
+                prev_proc.communicate()
             return
 
-        stdin_src = prev_stdout if prev_stdout is not None else None
+        stdin_src = None
+        if prev_proc is not None:
+            stdin_src = prev_proc.stdout
+        elif prev_builtin_out is not None:
+            stdin_src = subprocess.PIPE
 
-        if idx < len(parts) - 1 and not out_file:
+        if not is_last and not out_file:
             stdout_dest = subprocess.PIPE
         else:
-            if out_file:
-                stdout_dest = open(out_file, out_mode or "w")
-            else:
-                stdout_dest = None
+            stdout_dest = open(out_file, out_mode or "w") if out_file else None
 
-        if err_file:
-            stderr_dest = open(err_file, err_mode or "w")
+        stderr_dest = open(err_file, err_mode or "w") if err_file else None
+
+        p = subprocess.Popen([exec_path] + args, stdin=stdin_src, stdout=stdout_dest or subprocess.PIPE, stderr=stderr_dest or subprocess.PIPE)
+
+        if stdin_src == subprocess.PIPE:
+            p.stdin.write(prev_builtin_out)
+            p.stdin.close()
+            prev_builtin_out = None
+
+        if prev_proc is not None and prev_proc.stdout is not None:
+            prev_proc.stdout.close()
+
+        if stdout_dest is None and is_last:
+            out_b, err_b = p.communicate()
+            if err_b:
+                sys.stderr.buffer.write(err_b)
+                sys.stderr.flush()
+            sys.stdout.buffer.write(out_b)
+            sys.stdout.flush()
+            prev_proc = None
         else:
-            stderr_dest = None
+            procs.append((p, stdout_dest, stderr_dest))
+            prev_proc = p
 
-        p = subprocess.Popen([exec_path] + args, stdin=stdin_src, stdout=stdout_dest, stderr=stderr_dest, text=False)
-        procs.append((p, stdout_dest, stderr_dest))
-
-        if prev_stdout is not None:
-            prev_stdout.close()
-
-        prev_stdout = p.stdout if stdout_dest == subprocess.PIPE else None
+    if prev_proc is not None:
+        out_b, err_b = prev_proc.communicate()
+        if err_b:
+            sys.stderr.buffer.write(err_b)
+            sys.stderr.flush()
+        if out_b:
+            sys.stdout.buffer.write(out_b)
+            sys.stdout.flush()
 
     for p, stdout_dest, stderr_dest in procs:
-        p.wait()
-        if stdout_dest not in (None, subprocess.PIPE) and hasattr(stdout_dest, "close"):
+        if stdout_dest is not None:
             stdout_dest.close()
-        if stderr_dest is not None and hasattr(stderr_dest, "close"):
+        if stderr_dest is not None:
             stderr_dest.close()
-
-    if prev_stdout is not None:
-        data = prev_stdout.read()
-        prev_stdout.close()
-        try:
-            sys.stdout.buffer.write(data)
-            sys.stdout.flush()
-        except Exception:
-            pass
 
 def main():
     if readline is not None:
