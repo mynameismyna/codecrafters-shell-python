@@ -326,7 +326,7 @@ def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdi
 
     exec_path = find_exec(cmd)
     if exec_path:
-        os.execv(exec_path, [exec_path] + args)
+        os.execv(exec_path, [cmd] + args)
 
     sys.stderr.write(f"{cmd}: command not found\n")
     sys.stderr.flush()
@@ -335,34 +335,40 @@ def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdi
 def run_pipeline(parts):
     if os.name != "posix":
         import subprocess
-        prev = None
         procs = []
-        for seg in parts:
+        prev = None
+        for i, seg in enumerate(parts):
             tokens = parse_input(seg)
             if not tokens:
                 return
             cmd = tokens[0]
             args = tokens[1:]
             args, out_file, out_mode, err_file, err_mode = extract_redirections(args)
+
             if cmd in BUILTINS:
                 BUILTINS[cmd](*args)
                 prev = None
                 continue
+
             exec_path = find_exec(cmd)
             if not exec_path:
                 print(f"{cmd}: command not found")
                 return
-            p = subprocess.Popen([exec_path] + args, stdin=prev, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+            p = subprocess.Popen([exec_path] + args, stdin=prev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=False)
             if prev is not None:
                 prev.close()
             prev = p.stdout
             procs.append(p)
+
         if procs:
             out_b, err_b = procs[-1].communicate()
             if err_b:
                 sys.stderr.buffer.write(err_b)
+                sys.stderr.flush()
             if out_b:
                 sys.stdout.buffer.write(out_b)
+                sys.stdout.flush()
         return
 
     stages = []
@@ -496,7 +502,7 @@ def main():
                             fd2 = os.open(err_file, flags2, 0o666)
                             os.dup2(fd2, 2)
                             os.close(fd2)
-                        os.execv(exec_path, [exec_path] + args)
+                        os.execv(exec_path, [cmd] + args)
                     else:
                         os.waitpid(pid, 0)
                 else:
