@@ -285,7 +285,6 @@ def history_command(*args):
             with open(path, "w", encoding="utf-8", errors="replace") as f:
                 for cmd in HISTORY:
                     f.write(cmd + "\n")
-                f.write("\n")
         except OSError:
             pass
         return
