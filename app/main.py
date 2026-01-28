@@ -4,6 +4,8 @@ import shutil
 import contextlib
 import readline
 
+HISTORY = []
+
 def iter_path_executables(prefix):
     path_env = os.environ.get("PATH", "")
     for directory in path_env.split(os.pathsep):
@@ -48,7 +50,7 @@ def builtin_completer(text, state):
 
     candidates = set()
 
-    for w in ("echo", "exit"):
+    for w in ("echo", "exit", "history"):
         if w.startswith(text):
             candidates.add(w)
 
@@ -257,12 +259,17 @@ def extract_redirections(args):
 
     return cleaned, stdout_file, stdout_mode, stderr_file, stderr_mode
 
+def history_command(*_):
+    for idx, cmd in enumerate(HISTORY, start=1):
+        print(f"{idx:5d}  {cmd}")
+
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
     "echo": lambda *args: print(" ".join(args)),
     "type": lambda cmd: type_command(cmd),
     "pwd": lambda: print(os.getcwd()),
     "cd": cd_command,
+    "history": history_command,
 }
 
 def apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=None, stdout_fd=None):
@@ -373,6 +380,9 @@ def main():
         sys.stdout.flush()
 
         line = input()
+        if line is None:
+            continue
+        HISTORY.append(line)
 
         parts = split_pipeline_parts(line)
         if parts:
