@@ -11,20 +11,34 @@ def parse_input(line):
 
     while i < len(line):
         ch = line[i]
+
+        if ch == "\\" and not in_single and not in_double:
+            if i + 1 >= len(line):
+                current += "\\"
+                i += 1
+                continue
+            i += 1
+            current += line[i]
+            i += 1
+            continue
+
         if ch == "'" and not in_double:
             in_single = not in_single
             i += 1
             continue
+
         if ch == '"' and not in_single:
             in_double = not in_double
             i += 1
             continue
+
         if ch.isspace() and not in_single and not in_double:
             if current != "":
                 args.append(current)
                 current = ""
             i += 1
             continue
+
         current += ch
         i += 1
 
@@ -32,6 +46,7 @@ def parse_input(line):
         args.append(current)
 
     return args
+
 
 def cd_command(*args):
     target = args[0] if len(args) > 0 else os.path.expanduser("~")
