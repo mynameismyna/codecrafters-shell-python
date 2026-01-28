@@ -431,11 +431,8 @@ def main():
                 pass
 
     while True:
-        sys.stdout.write("$ ")
-        sys.stdout.flush()
-
         try:
-            line = input()
+            line = input("$ ")
         except EOFError:
             break
         except KeyboardInterrupt:
