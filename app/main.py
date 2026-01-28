@@ -19,6 +19,17 @@ def iter_path_executables(prefix):
         except OSError:
             continue
 
+def longest_common_prefix(strings):
+    if not strings:
+        return ""
+    a = min(strings)
+    b = max(strings)
+    i = 0
+    n = min(len(a), len(b))
+    while i < n and a[i] == b[i]:
+        i += 1
+    return a[:i]
+
 _last_tab_buf = None
 _last_tab_text = None
 _tab_armed = False
@@ -57,6 +68,13 @@ def builtin_completer(text, state):
         _last_tab_buf = None
         _last_tab_text = None
         return matches[0] + " "
+
+    lcp = longest_common_prefix(matches)
+    if len(lcp) > len(text):
+        _tab_armed = False
+        _last_tab_buf = None
+        _last_tab_text = None
+        return lcp
 
     if _tab_armed and _last_tab_buf == buf and _last_tab_text == text:
         sys.stdout.write("\n" + "  ".join(matches) + "\n$ " + buf)
