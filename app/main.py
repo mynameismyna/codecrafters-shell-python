@@ -24,6 +24,8 @@ _last_tab_text = None
 _tab_armed = False
 
 def builtin_completer(text, state):
+    global _tab_armed, _last_tab_buf, _last_tab_text
+
     if state != 0:
         return None
 
@@ -44,17 +46,18 @@ def builtin_completer(text, state):
 
     matches = sorted(candidates)
 
-    if len(matches) == 0:
+    if not matches:
+        _tab_armed = False
+        _last_tab_buf = None
+        _last_tab_text = None
         return None
 
     if len(matches) == 1:
-        global _tab_armed, _last_tab_buf, _last_tab_text
         _tab_armed = False
         _last_tab_buf = None
         _last_tab_text = None
         return matches[0] + " "
 
-    global _tab_armed, _last_tab_buf, _last_tab_text
     if _tab_armed and _last_tab_buf == buf and _last_tab_text == text:
         sys.stdout.write("\n" + "  ".join(matches) + "\n$ " + buf)
         sys.stdout.flush()
