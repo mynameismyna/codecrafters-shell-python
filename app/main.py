@@ -96,6 +96,7 @@ def extract_redirections(args):
     stdout_file = None
     stdout_mode = None
     stderr_file = None
+    stderr_mode = None
     cleaned = []
     i = 0
 
@@ -116,13 +117,20 @@ def extract_redirections(args):
 
         if tok == "2>":
             stderr_file = args[i + 1] if i + 1 < len(args) else None
+            stderr_mode = "w"
+            i += 2
+            continue
+
+        if tok == "2>>":
+            stderr_file = args[i + 1] if i + 1 < len(args) else None
+            stderr_mode = "a"
             i += 2
             continue
 
         cleaned.append(tok)
         i += 1
 
-    return cleaned, stdout_file, stdout_mode, stderr_file
+    return cleaned, stdout_file, stdout_mode, stderr_file, stderr_mode
 
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
@@ -144,7 +152,7 @@ def main():
 
         cmd = usr_input[0]
         args = usr_input[1:]
-        args, out_file, out_mode, err_file = extract_redirections(args)
+        args, out_file, out_mode, err_file, err_mode = extract_redirections(args)
 
         if cmd in BUILTINS:
             stdout_cm = contextlib.nullcontext()
@@ -153,7 +161,7 @@ def main():
             with (
                 open(out_file, out_mode) if out_file else contextlib.nullcontext()
             ) as out_f, (
-                open(err_file, "w") if err_file else contextlib.nullcontext()
+                open(err_file, err_mode) if err_file else contextlib.nullcontext()
             ) as err_f:
 
                 if out_file:
@@ -177,7 +185,9 @@ def main():
                         os.close(fd)
 
                     if err_file:
-                        fd2 = os.open(err_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
+                        flags2 = os.O_WRONLY | os.O_CREAT
+                        flags2 |= os.O_APPEND if err_mode == "a" else os.O_TRUNC
+                        fd2 = os.open(err_file, flags2, 0o666)
                         os.dup2(fd2, 2)
                         os.close(fd2)
 
