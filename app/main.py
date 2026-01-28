@@ -420,6 +420,8 @@ def main():
         readline.set_completer_delims(" \t\n")
         try:
             readline.parse_and_bind("tab: complete")
+            readline.parse_and_bind('"\\e[A": previous-history')
+            readline.parse_and_bind('"\\e[B": next-history')
         except Exception:
             pass
         if hasattr(readline, "set_auto_history"):
