@@ -73,8 +73,7 @@ def cd_command(*args):
 def find_exec(cmd):
     path_env = os.environ.get("PATH")
     if path_env:
-        directories = path_env.split(os.pathsep)
-        for directory in directories:
+        for directory in path_env.split(os.pathsep):
             full_path = os.path.join(directory, cmd)
             if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
                 return full_path
@@ -86,8 +85,7 @@ def type_command(cmd):
         return
     path_env = os.environ.get("PATH")
     if path_env:
-        directories = path_env.split(os.pathsep)
-        for directory in directories:
+        for directory in path_env.split(os.pathsep):
             full_path = os.path.join(directory, cmd)
             if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
                 print(f"{cmd} is {full_path}")
@@ -95,29 +93,36 @@ def type_command(cmd):
     print(f"{cmd}: not found")
 
 def extract_redirections(args):
-    out_file = None
-    err_file = None
+    stdout_file = None
+    stdout_mode = None
+    stderr_file = None
     cleaned = []
     i = 0
+
     while i < len(args):
         tok = args[i]
+
         if tok in (">", "1>"):
-            if i + 1 < len(args):
-                out_file = args[i + 1]
-                i += 2
-                continue
-            i += 1
+            stdout_file = args[i + 1] if i + 1 < len(args) else None
+            stdout_mode = "w"
+            i += 2
             continue
+
+        if tok in (">>", "1>>"):
+            stdout_file = args[i + 1] if i + 1 < len(args) else None
+            stdout_mode = "a"
+            i += 2
+            continue
+
         if tok == "2>":
-            if i + 1 < len(args):
-                err_file = args[i + 1]
-                i += 2
-                continue
-            i += 1
+            stderr_file = args[i + 1] if i + 1 < len(args) else None
+            i += 2
             continue
+
         cleaned.append(tok)
         i += 1
-    return cleaned, out_file, err_file
+
+    return cleaned, stdout_file, stdout_mode, stderr_file
 
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
@@ -139,23 +144,21 @@ def main():
 
         cmd = usr_input[0]
         args = usr_input[1:]
-        args, out_file, err_file = extract_redirections(args)
+        args, out_file, out_mode, err_file = extract_redirections(args)
 
         if cmd in BUILTINS:
             stdout_cm = contextlib.nullcontext()
             stderr_cm = contextlib.nullcontext()
-            out_f_cm = contextlib.nullcontext()
-            err_f_cm = contextlib.nullcontext()
 
-            if out_file is not None:
-                out_f_cm = open(out_file, "w")
-            if err_file is not None:
-                err_f_cm = open(err_file, "w")
+            with (
+                open(out_file, out_mode) if out_file else contextlib.nullcontext()
+            ) as out_f, (
+                open(err_file, "w") if err_file else contextlib.nullcontext()
+            ) as err_f:
 
-            with out_f_cm as out_f, err_f_cm as err_f:
-                if out_file is not None:
+                if out_file:
                     stdout_cm = contextlib.redirect_stdout(out_f)
-                if err_file is not None:
+                if err_file:
                     stderr_cm = contextlib.redirect_stderr(err_f)
 
                 with stdout_cm, stderr_cm:
@@ -166,14 +169,18 @@ def main():
             if exec_path:
                 pid = os.fork()
                 if pid == 0:
-                    if out_file is not None:
-                        fd = os.open(out_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
+                    if out_file:
+                        flags = os.O_WRONLY | os.O_CREAT
+                        flags |= os.O_APPEND if out_mode == "a" else os.O_TRUNC
+                        fd = os.open(out_file, flags, 0o666)
                         os.dup2(fd, 1)
                         os.close(fd)
-                    if err_file is not None:
+
+                    if err_file:
                         fd2 = os.open(err_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
                         os.dup2(fd2, 2)
                         os.close(fd2)
+
                     os.execv(exec_path, [cmd] + args)
                 else:
                     os.waitpid(pid, 0)
