@@ -259,9 +259,21 @@ def extract_redirections(args):
 
     return cleaned, stdout_file, stdout_mode, stderr_file, stderr_mode
 
-def history_command(*_):
-    for idx, cmd in enumerate(HISTORY, start=1):
-        print(f"{idx:5d}  {cmd}")
+def history_command(*args):
+    total = len(HISTORY)
+    if len(args) > 0:
+        try:
+            n = int(args[0])
+        except ValueError:
+            n = total
+    else:
+        n = total
+
+    if n < 0:
+        n = 0
+    start_idx = max(0, total - n)
+    for idx in range(start_idx, total):
+        print(f"{idx+1:5d}  {HISTORY[idx]}")
 
 BUILTINS = {
     "exit": lambda code=0, *_: sys.exit(int(code)),
