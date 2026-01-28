@@ -386,6 +386,7 @@ def main():
     readline.set_completer(builtin_completer)
     readline.set_completer_delims(" \t\n")
     readline.parse_and_bind("tab: complete")
+    readline.set_auto_history
 
     while True:
         sys.stdout.write("$ ")
@@ -395,6 +396,7 @@ def main():
         if line is None:
             continue
         HISTORY.append(line)
+        readline.add_history(line)
 
         parts = split_pipeline_parts(line)
         if parts:
