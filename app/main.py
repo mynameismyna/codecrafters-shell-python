@@ -2,6 +2,25 @@ import sys
 import os
 import shutil
 import contextlib
+import readline
+
+def builtin_completer(text, state):
+    buf = readline.get_line_buffer()
+    beg = readline.get_begidx()
+    end = readline.get_endidx()
+
+    if " " in buf[:beg]:
+        return None
+
+    candidates = []
+    for w in ("echo", "exit"):
+        if w.startswith(text):
+            candidates.append(w + " ")
+
+    candidates.sort()
+    if state < len(candidates):
+        return candidates[state]
+    return None
 
 def parse_input(line):
     args = []
@@ -141,6 +160,9 @@ BUILTINS = {
 }
 
 def main():
+    readline.set_completer(builtin_completer)
+    readline.parse_and_bind("tab: complete")
+
     while True:
         sys.stdout.write("$ ")
         sys.stdout.flush()
