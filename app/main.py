@@ -56,7 +56,6 @@ def builtin_completer(text, state):
     buf = readline.get_line_buffer()
     beg = readline.get_begidx()
 
-    # Only complete the first word (command position)
     if " " in buf[:beg]:
         return None
 
@@ -99,7 +98,6 @@ def builtin_completer(text, state):
                     _last_tab_buf = None
                     _last_tab_text = None
                 else:
-                    # Bell
                     sys.stdout.write("\x07")
                     sys.stdout.flush()
                     _tab_armed = True
@@ -299,8 +297,7 @@ def _history_load_file(path):
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
-                line = line.rstrip("\n")   # ✅ syntax fix
-                # İstersen CRLF için: line = line.rstrip("\r\n")
+                line = line.rstrip("\n")   
                 if line == "":
                     continue
                 HISTORY.append(line)
@@ -322,11 +319,27 @@ def _history_write_file(path):
     except OSError:
         pass
 
+def _history_append_on_exit(path):
+    start = _HISTORY_APPEND_MARK.get(path, 0)
+    if start < 0 or start > len(HISTORY):
+        start = 0
+
+    _history_file_prepare_for_append(path)
+
+    try:
+        with open(path, "a", encoding="utf-8", errors="replace") as f:
+            for cmd in HISTORY[start:]:
+                f.write(cmd + "\n")
+    except OSError:
+        pass
+
+    _HISTORY_APPEND_MARK[path] = len(HISTORY)
+
 
 def exit_command(code=0, *_):
     global _HISTFILE
     if _HISTFILE:
-        _history_write_file(_HISTFILE)
+        _history_append_on_exit(_HISTFILE)
     try:
         sys.exit(int(code))
     except Exception:
