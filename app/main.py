@@ -12,6 +12,7 @@ HISTORY = []
 _HISTORY_APPEND_MARK = {}
 _HISTFILE = None
 
+
 def iter_path_executables(prefix):
     path_env = os.environ.get("PATH", "")
     for directory in path_env.split(os.pathsep):
@@ -27,6 +28,7 @@ def iter_path_executables(prefix):
         except OSError:
             continue
 
+
 def longest_common_prefix(strings):
     if not strings:
         return ""
@@ -38,10 +40,12 @@ def longest_common_prefix(strings):
         i += 1
     return a[:i]
 
+
 _last_tab_buf = None
 _last_tab_text = None
 _tab_armed = False
 _tab_matches = []
+
 
 def builtin_completer(text, state):
     global _tab_armed, _last_tab_buf, _last_tab_text, _tab_matches
@@ -52,6 +56,7 @@ def builtin_completer(text, state):
     buf = readline.get_line_buffer()
     beg = readline.get_begidx()
 
+    # Only complete the first word (command position)
     if " " in buf[:beg]:
         return None
 
@@ -94,6 +99,7 @@ def builtin_completer(text, state):
                     _last_tab_buf = None
                     _last_tab_text = None
                 else:
+                    # Bell
                     sys.stdout.write("\x07")
                     sys.stdout.flush()
                     _tab_armed = True
@@ -104,6 +110,7 @@ def builtin_completer(text, state):
     if state < len(_tab_matches):
         return _tab_matches[state]
     return None
+
 
 def split_pipeline_parts(line):
     parts = []
@@ -141,6 +148,7 @@ def split_pipeline_parts(line):
     if any(p == "" for p in parts):
         return None
     return parts
+
 
 def parse_input(line):
     args = []
@@ -197,6 +205,7 @@ def parse_input(line):
 
     return args
 
+
 def cd_command(*args):
     target = args[0] if len(args) > 0 else os.path.expanduser("~")
     target = os.path.expanduser(target)
@@ -209,8 +218,10 @@ def cd_command(*args):
     except PermissionError:
         print(f"cd: {target}: Permission denied")
 
+
 def find_exec(cmd):
     return shutil.which(cmd)
+
 
 def type_command(cmd):
     if cmd in BUILTINS:
@@ -221,6 +232,7 @@ def type_command(cmd):
         print(f"{cmd} is {exec_path}")
         return
     print(f"{cmd}: not found")
+
 
 def extract_redirections(args):
     stdout_file = None
@@ -262,6 +274,7 @@ def extract_redirections(args):
 
     return cleaned, stdout_file, stdout_mode, stderr_file, stderr_mode
 
+
 def _history_file_prepare_for_append(path):
     try:
         with open(path, "rb+") as f:
@@ -281,11 +294,13 @@ def _history_file_prepare_for_append(path):
     except OSError:
         pass
 
+
 def _history_load_file(path):
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
-                line = line.rstrip("\n")
+                line = line.rstrip("\n")   # ✅ syntax fix
+                # İstersen CRLF için: line = line.rstrip("\r\n")
                 if line == "":
                     continue
                 HISTORY.append(line)
@@ -297,14 +312,16 @@ def _history_load_file(path):
     except OSError:
         pass
 
+
 def _history_write_file(path):
+
     try:
         with open(path, "w", encoding="utf-8", errors="replace") as f:
             for cmd in HISTORY:
                 f.write(cmd + "\n")
-            f.write("\n")
     except OSError:
         pass
+
 
 def exit_command(code=0, *_):
     global _HISTFILE
@@ -315,6 +332,7 @@ def exit_command(code=0, *_):
     except Exception:
         sys.exit(0)
 
+
 def history_command(*args):
     if len(args) >= 2 and args[0] == "-r":
         _history_load_file(args[1])
@@ -322,13 +340,7 @@ def history_command(*args):
 
     if len(args) >= 2 and args[0] == "-w":
         path = args[1]
-        try:
-            with open(path, "w", encoding="utf-8", errors="replace") as f:
-                for cmd in HISTORY:
-                    f.write(cmd + "\n")
-                f.write("\n")
-        except OSError:
-            pass
+        _history_write_file(path)
         return
 
     if len(args) >= 2 and args[0] == "-a":
@@ -361,6 +373,7 @@ def history_command(*args):
     for idx in range(start_idx, total):
         print(f"{idx+1:5d}  {HISTORY[idx]}")
 
+
 BUILTINS = {
     "exit": exit_command,
     "echo": lambda *args: print(" ".join(args)),
@@ -369,6 +382,7 @@ BUILTINS = {
     "cd": cd_command,
     "history": history_command,
 }
+
 
 def apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=None, stdout_fd=None):
     if stdin_fd is not None:
@@ -394,6 +408,7 @@ def apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=None, s
     sys.stdout = os.fdopen(1, "w", closefd=False)
     sys.stderr = os.fdopen(2, "w", closefd=False)
 
+
 def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdin_fd=None, stdout_fd=None):
     apply_child_streams(out_file, out_mode, err_file, err_mode, stdin_fd=stdin_fd, stdout_fd=stdout_fd)
 
@@ -417,9 +432,11 @@ def run_command_in_child(cmd, args, out_file, out_mode, err_file, err_mode, stdi
     sys.stderr.flush()
     os._exit(127)
 
+
 def run_pipeline(parts):
     if os.name != "posix":
         import subprocess
+
         procs = []
         prev = None
         for seg in parts:
@@ -503,6 +520,7 @@ def run_pipeline(parts):
 
     for pid in pids:
         os.waitpid(pid, 0)
+
 
 def main():
     global _HISTFILE
@@ -599,6 +617,7 @@ def main():
                         os.waitpid(pid, 0)
                 else:
                     import subprocess
+
                     stdout_dest = open(out_file, out_mode or "w") if out_file else None
                     stderr_dest = open(err_file, err_mode or "w") if err_file else None
                     try:
@@ -610,6 +629,7 @@ def main():
                             stderr_dest.close()
             else:
                 print(f"{cmd}: command not found")
+
 
 if __name__ == "__main__":
     main()
