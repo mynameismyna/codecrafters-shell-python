@@ -1,0 +1,300 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		40E71AEA5471452A9F19F6A2 /* NotbakApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0E71AEA5471452A9F19F6A2 /* NotbakApp.swift */; };
+		C3A13B73A5B446C2B36F6AA1 /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A13B73A5B446C2B36F6AA1 /* Note.swift */; };
+		9032C37A7CD1426382A6BF8F /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A032C37A7CD1426382A6BF8F /* AppTheme.swift */; };
+		1BDE07F1294F444194F8B4D3 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDE07F1294F444194F8B4D3 /* ContentView.swift */; };
+		3BCA82EE6683434BB488A25A /* NoteRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCA82EE6683434BB488A25A /* NoteRowView.swift */; };
+		65BCDAC09BAC4609A4E6DC13 /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5BCDAC09BAC4609A4E6DC13 /* EmptyStateView.swift */; };
+		9399E26D26D241709DE4C2E3 /* NoteEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A399E26D26D241709DE4C2E3 /* NoteEditorView.swift */; };
+		B438F9F6D07E47E4808869E0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A438F9F6D07E47E4808869E0 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		C7924B150A214419BBD44A19 /* Notbak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Notbak.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0E71AEA5471452A9F19F6A2 /* NotbakApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotbakApp.swift; sourceTree = "<group>"; };
+		A3A13B73A5B446C2B36F6AA1 /* Note.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Note.swift; sourceTree = "<group>"; };
+		A032C37A7CD1426382A6BF8F /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		ABDE07F1294F444194F8B4D3 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		ABCA82EE6683434BB488A25A /* NoteRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteRowView.swift; sourceTree = "<group>"; };
+		A5BCDAC09BAC4609A4E6DC13 /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
+		A399E26D26D241709DE4C2E3 /* NoteEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEditorView.swift; sourceTree = "<group>"; };
+		A438F9F6D07E47E4808869E0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		41CC67619C294FD3925ABBC7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F00000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000002 /* Notbak */,
+				F00000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F00000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C7924B150A214419BBD44A19 /* Notbak.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F00000000000000000000002 /* Notbak */ = {
+			isa = PBXGroup;
+			children = (
+				A0E71AEA5471452A9F19F6A2 /* NotbakApp.swift */,
+				F00000000000000000000004 /* Models */,
+				F00000000000000000000005 /* Theme */,
+				F00000000000000000000006 /* Views */,
+				A438F9F6D07E47E4808869E0 /* Assets.xcassets */,
+			);
+			path = Notbak;
+			sourceTree = "<group>";
+		};
+		F00000000000000000000004 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A3A13B73A5B446C2B36F6AA1 /* Note.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		F00000000000000000000005 /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				A032C37A7CD1426382A6BF8F /* AppTheme.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
+		F00000000000000000000006 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				ABDE07F1294F444194F8B4D3 /* ContentView.swift */,
+				ABCA82EE6683434BB488A25A /* NoteRowView.swift */,
+				A5BCDAC09BAC4609A4E6DC13 /* EmptyStateView.swift */,
+				A399E26D26D241709DE4C2E3 /* NoteEditorView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BFD3EE02529643D6B022F468 /* Notbak */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00000000000000000000001 /* Build configuration list for PBXNativeTarget "Notbak" */;
+			buildPhases = (
+				0496104860224959ADC1BF28 /* Sources */,
+				41CC67619C294FD3925ABBC7 /* Frameworks */,
+				76888A06A4D44AA0801565EF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Notbak;
+			productName = Notbak;
+			productReference = C7924B150A214419BBD44A19 /* Notbak.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D4A3AB06112A48EB9D69CFE9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					BFD3EE02529643D6B022F468 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = C00000000000000000000002 /* Build configuration list for PBXProject "Notbak" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = tr;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				tr,
+			);
+			mainGroup = F00000000000000000000001;
+			productRefGroup = F00000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BFD3EE02529643D6B022F468 /* Notbak */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		76888A06A4D44AA0801565EF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B438F9F6D07E47E4808869E0 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0496104860224959ADC1BF28 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				40E71AEA5471452A9F19F6A2 /* NotbakApp.swift in Sources */,
+				C3A13B73A5B446C2B36F6AA1 /* Note.swift in Sources */,
+				9032C37A7CD1426382A6BF8F /* AppTheme.swift in Sources */,
+				1BDE07F1294F444194F8B4D3 /* ContentView.swift in Sources */,
+				3BCA82EE6683434BB488A25A /* NoteRowView.swift in Sources */,
+				65BCDAC09BAC4609A4E6DC13 /* EmptyStateView.swift in Sources */,
+				9399E26D26D241709DE4C2E3 /* NoteEditorView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C10000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C10000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C10000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Notbak;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notbak.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C10000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Notbak;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notbak.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C00000000000000000000002 /* Build configuration list for PBXProject "Notbak" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10000000000000000000001 /* Debug */,
+				C10000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00000000000000000000001 /* Build configuration list for PBXNativeTarget "Notbak" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10000000000000000000003 /* Debug */,
+				C10000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D4A3AB06112A48EB9D69CFE9 /* Project object */;
+}
